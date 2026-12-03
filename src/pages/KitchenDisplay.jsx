@@ -78,7 +78,7 @@ export const KitchenDisplay = () => {
             <div className="flex items-center gap-2">
               <h2 className="text-xl font-black tracking-tight">{t('kds_title')}</h2>
               <span className="px-2 py-0.5 bg-red-500/20 text-red-400 border border-red-500/30 rounded text-[10px] font-mono font-bold uppercase animate-pulse">
-                REALTIME
+                {t('live_badge')}
               </span>
             </div>
             <p className="text-xs text-neutral-400 mt-0.5">
@@ -147,7 +147,7 @@ export const KitchenDisplay = () => {
 
         <div className="flex items-center gap-4 text-xs text-neutral-500 font-medium">
           <span className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-red-600"></span> {t('kds_delayed')} (&gt;15 min)
+            <span className="w-2.5 h-2.5 rounded-full bg-red-600"></span> {t('kds_delayed')} (&gt;15 {t('minutes_unit')})
           </span>
           <span className="flex items-center gap-1.5">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-500"></span> {t('kds_preparing')}

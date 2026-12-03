@@ -36,7 +36,7 @@ export const InventoryManagement = () => {
   const [isRestockModalOpen, setIsRestockModalOpen] = useState(false);
   const [selectedIngredient, setSelectedIngredient] = useState(null);
   const [restockAmount, setRestockAmount] = useState('');
-  const [restockReason, setRestockReason] = useState('Supplier Delivery / Purchase');
+  const [restockReason, setRestockReason] = useState('');
 
   // Add / Edit Modal
   const [isIngModalOpen, setIsIngModalOpen] = useState(false);
@@ -65,16 +65,17 @@ export const InventoryManagement = () => {
   const handleOpenRestock = (ing) => {
     setSelectedIngredient(ing);
     setRestockAmount('');
+    setRestockReason(t('inv_default_reason'));
     setIsRestockModalOpen(true);
   };
 
   const handleSaveRestock = (e) => {
     e.preventDefault();
     if (!restockAmount || Number(restockAmount) <= 0) {
-      toast.error('Please enter valid restock quantity');
+      toast.error(t('auth_fill_required'));
       return;
     }
-    adjustStock(selectedIngredient.id, Number(restockAmount), restockReason);
+    adjustStock(selectedIngredient.id, Number(restockAmount), restockReason || t('inv_default_reason'));
     setIsRestockModalOpen(false);
   };
 
@@ -100,7 +101,7 @@ export const InventoryManagement = () => {
   const handleSaveIngredient = (e) => {
     e.preventDefault();
     if (!nameInput.trim()) {
-      toast.error('Ingredient name is required');
+      toast.error(t('auth_fill_required'));
       return;
     }
 
@@ -272,7 +273,7 @@ export const InventoryManagement = () => {
                     <tr key={ing.id} className="hover:bg-neutral-50/60 transition-colors">
                       <td className="py-3.5 px-5">
                         <div className="font-bold text-neutral-900">{ing.name}</div>
-                        <div className="text-[11px] text-neutral-400">Unit: {ing.unit}</div>
+                        <div className="text-[11px] text-neutral-400">{t('inv_unit_short')} {ing.unit}</div>
                       </td>
                       <td className="py-3.5 px-4 font-mono font-bold text-neutral-900">
                         {ing.current_stock} {ing.unit}
@@ -407,17 +408,17 @@ export const InventoryManagement = () => {
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
               <div>
-                <label className="block text-xs font-bold text-neutral-700 mb-1">Birligi:</label>
+                <label className="block text-xs font-bold text-neutral-700 mb-1">{t('inv_unit_label')}</label>
                 <select
                   value={unitInput}
                   onChange={(e) => setUnitInput(e.target.value)}
                   className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl text-xs font-bold focus:ring-2 focus:ring-red-500 outline-none"
                 >
-                  <option value="kg">kg (Kilogramm)</option>
-                  <option value="g">g (Gramm)</option>
-                  <option value="l">l (Litr)</option>
-                  <option value="ml">ml (Millilitr)</option>
-                  <option value="pcs">dona (Dona)</option>
+                  <option value="kg">{t('inv_unit_kg')}</option>
+                  <option value="g">{t('inv_unit_g')}</option>
+                  <option value="l">{t('inv_unit_l')}</option>
+                  <option value="ml">{t('inv_unit_ml')}</option>
+                  <option value="pcs">{t('inv_unit_pcs')}</option>
                 </select>
               </div>
 

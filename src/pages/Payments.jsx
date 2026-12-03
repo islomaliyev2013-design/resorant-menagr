@@ -189,14 +189,12 @@ export const Payments = () => {
                   <tr key={p.id} className="hover:bg-neutral-50/60 transition-colors">
                     <td className="py-3.5 px-5">
                       <span className="font-mono font-bold text-neutral-900 block">{p.order_number}</span>
-                      <span className="text-[11px] text-neutral-400">{t('nav_tables', 'Stol')}: {p.table_number || 'Takeaway'}</span>
+                      <span className="text-[11px] text-neutral-400">
+                        {t('pos_table')} {p.table_number || t('pos_takeaway')}
+                      </span>
                     </td>
-                    <td className="py-3.5 px-4 font-semibold text-neutral-800">
-                      {p.customer_name}
-                    </td>
-                    <td className="py-3.5 px-4 font-mono font-black text-sm text-neutral-900">
-                      {formatUZS(p.amount)}
-                    </td>
+                    <td className="py-3.5 px-4 font-semibold text-neutral-800">{p.customer_name}</td>
+                    <td className="py-3.5 px-4 font-mono font-black text-sm text-neutral-900">{formatUZS(p.amount)}</td>
                     <td className="py-3.5 px-4">
                       <span
                         className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase border ${
@@ -207,14 +205,14 @@ export const Payments = () => {
                             : 'bg-purple-50 text-purple-700 border-purple-200'
                         }`}
                       >
-                        {p.payment_method}
+                        {t(`pay_method_${p.payment_method}`, p.payment_method)}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 font-mono text-[11px] text-neutral-500">
-                      {p.transaction_id || 'N/A'}
+                      {p.transaction_id || '-'}
                     </td>
                     <td className="py-3.5 px-4 text-neutral-600 font-medium">
-                      {p.cashier_name || 'Cashier'}
+                      {p.cashier_name || t('pay_cashier')}
                     </td>
                     <td className="py-3.5 px-4 text-neutral-500">
                       {formatDateTime(p.created_at)}

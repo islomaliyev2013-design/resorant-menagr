@@ -19,7 +19,7 @@ import { Modal } from '../components/common/Modal';
 import toast from 'react-hot-toast';
 
 export const DebtLedger = () => {
-  const { debts, customers, registerDebt, recordDebtPayment, t } = useRestaurant();
+  const { debts, customers, addCustomer, registerDebt, recordDebtPayment, t } = useRestaurant();
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all'); // all, unpaid, partially_paid, paid
 
@@ -33,6 +33,8 @@ export const DebtLedger = () => {
   // Register New Debt Modal
   const [isNewDebtModalOpen, setIsNewDebtModalOpen] = useState(false);
   const [customerId, setCustomerId] = useState('');
+  const [inlineCustName, setInlineCustName] = useState('');
+  const [inlineCustPhone, setInlineCustPhone] = useState('+998 ');
   const [debtAmount, setDebtAmount] = useState('');
   const [dueDate, setDueDate] = useState(
     new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0]
@@ -60,18 +62,18 @@ export const DebtLedger = () => {
   const handleOpenPay = (debt) => {
     setSelectedDebt(debt);
     setPaymentAmount(debt.remaining_balance.toString());
-    setPayNotes(`Partial or full settlement for ${debt.customer_name}`);
+    setPayNotes(debt.customer_name);
     setIsPayModalOpen(true);
   };
 
   const handleSavePayment = (e) => {
     e.preventDefault();
     if (!paymentAmount || Number(paymentAmount) <= 0) {
-      toast.error('Please enter a valid payment amount');
+      toast.error(t('auth_fill_required'));
       return;
     }
     if (Number(paymentAmount) > selectedDebt.remaining_balance) {
-      toast.error('Payment cannot exceed remaining debt balance');
+      toast.error(`${t('debt_remaining_balance')}: ${formatUZS(selectedDebt.remaining_balance)}`);
       return;
     }
 
@@ -86,23 +88,35 @@ export const DebtLedger = () => {
 
   const handleCreateDebt = (e) => {
     e.preventDefault();
-    if (!customerId || !debtAmount) {
-      toast.error('Please select customer and enter debt amount');
+    if (!debtAmount || Number(debtAmount) <= 0) {
+      toast.error(t('auth_fill_required'));
       return;
     }
 
-    const customerObj = customers.find((c) => c.id === customerId);
+    let targetCustomer = customers.find((c) => c.id === customerId);
+    if (!targetCustomer) {
+      if (!inlineCustName.trim()) {
+        toast.error(t('auth_fill_required'));
+        return;
+      }
+      targetCustomer = addCustomer({
+        full_name: inlineCustName.trim(),
+        phone: inlineCustPhone.trim() || '+998',
+      });
+    }
 
     registerDebt({
-      customer_id: customerId,
-      customer_name: customerObj ? customerObj.full_name : 'Customer',
-      customer_phone: customerObj ? customerObj.phone : '',
+      customer_id: targetCustomer.id,
+      customer_name: targetCustomer.full_name,
+      customer_phone: targetCustomer.phone || '',
       amount: Number(debtAmount),
       due_date: dueDate,
-      description: debtDesc || 'Manual debt ledger registration',
+      description: debtDesc || '-',
     });
 
     setIsNewDebtModalOpen(false);
+    setInlineCustName('');
+    setInlineCustPhone('+998 ');
     setDebtAmount('');
     setDebtDesc('');
   };
@@ -488,22 +502,38 @@ export const DebtLedger = () => {
           <form onSubmit={handleCreateDebt} className="space-y-4">
             <div>
               <label className="block text-xs font-bold text-neutral-700 mb-1">{t('cust_name', 'Mijoz:')}</label>
-              <select
-                value={customerId}
-                onChange={(e) => setCustomerId(e.target.value)}
-                className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl text-xs font-bold focus:ring-2 focus:ring-red-500 outline-none"
-                required
-              >
-                {customers.length === 0 ? (
-                  <option value="">{t('empty_customers_title', 'Mijozlar yo\'q')}</option>
-                ) : (
-                  customers.map((c) => (
+              {customers.length === 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <input
+                    type="text"
+                    value={inlineCustName}
+                    onChange={(e) => setInlineCustName(e.target.value)}
+                    placeholder={t('cust_name')}
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-red-500 outline-none"
+                    required
+                  />
+                  <input
+                    type="tel"
+                    value={inlineCustPhone}
+                    onChange={(e) => setInlineCustPhone(e.target.value)}
+                    placeholder="+998 90 123 45 67"
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-red-500 outline-none"
+                  />
+                </div>
+              ) : (
+                <select
+                  value={customerId}
+                  onChange={(e) => setCustomerId(e.target.value)}
+                  className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl text-xs font-bold focus:ring-2 focus:ring-red-500 outline-none"
+                  required
+                >
+                  {customers.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.full_name} ({c.phone})
                     </option>
-                  ))
-                )}
-              </select>
+                  ))}
+                </select>
+              )}
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

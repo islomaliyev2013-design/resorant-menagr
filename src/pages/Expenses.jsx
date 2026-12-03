@@ -51,7 +51,7 @@ export const Expenses = () => {
   const handleCreateExpense = (e) => {
     e.preventDefault();
     if (!expenseName.trim() || !amount) {
-      toast.error('Please enter expense title and amount');
+      toast.error(t('auth_fill_required'));
       return;
     }
 
@@ -219,7 +219,7 @@ export const Expenses = () => {
                     </td>
                     <td className="py-3.5 px-4">
                       <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase bg-neutral-100 text-neutral-700">
-                        {exp.category.replace('_', ' ')}
+                        {t(`exp_${exp.category}`, exp.category.replace('_', ' '))}
                       </span>
                     </td>
                     <td className="py-3.5 px-4 font-mono font-black text-sm text-red-600">
@@ -229,7 +229,9 @@ export const Expenses = () => {
                       {formatDate(exp.expense_date)}
                     </td>
                     <td className="py-3.5 px-4 uppercase text-[11px] font-semibold text-neutral-600">
-                      {exp.payment_method.replace('_', ' ')}
+                      {exp.payment_method === 'bank_transfer'
+                        ? t('exp_bank_transfer')
+                        : t(`pay_method_${exp.payment_method}`, exp.payment_method)}
                     </td>
                     <td className="py-3.5 px-4 text-neutral-500">
                       {exp.recorded_by}
@@ -237,7 +239,7 @@ export const Expenses = () => {
                     <td className="py-3.5 px-5 text-right">
                       <button
                         onClick={() => {
-                          if (confirm(`Delete expense "${exp.expense_name}"?`)) {
+                          if (confirm(`${t('confirm_delete_prompt')} "${exp.expense_name}"?`)) {
                             deleteExpense(exp.id);
                           }
                         }}
@@ -325,10 +327,10 @@ export const Expenses = () => {
                   onChange={(e) => setPaymentMethod(e.target.value)}
                   className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl text-xs font-bold focus:ring-2 focus:ring-red-500 outline-none"
                 >
-                  <option value="bank_transfer">Bank Transfer (Hisob-raqam)</option>
-                  <option value="cash">{t('pay_method_cash', 'Naqd pul')}</option>
-                  <option value="click">Click Merchant</option>
-                  <option value="card">{t('pay_method_card', 'Bank kartasi')}</option>
+                  <option value="bank_transfer">{t('exp_bank_transfer')}</option>
+                  <option value="cash">{t('pay_method_cash')}</option>
+                  <option value="click">Click</option>
+                  <option value="card">{t('pay_method_card')}</option>
                 </select>
               </div>
             </div>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { NavLink } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 import { useRestaurant } from '../../context/RestaurantContext';
 import {
   LayoutDashboard,
@@ -18,10 +18,12 @@ import {
   History,
   Settings,
   Flame,
+  LogOut,
 } from 'lucide-react';
 
 export const Sidebar = () => {
-  const { currentRole, debts, t } = useRestaurant();
+  const navigate = useNavigate();
+  const { currentRole, debts, logout, t } = useRestaurant();
 
   const role = currentRole.toLowerCase();
   const isOwner = role === 'owner';
@@ -57,7 +59,7 @@ export const Sidebar = () => {
       label: t('nav_kds'),
       icon: ChefHat,
       visible: isChef,
-      badge: 'LIVE',
+      badge: t('live_badge', 'LIVE'),
     },
     {
       to: '/reservations',
@@ -129,6 +131,11 @@ export const Sidebar = () => {
     },
   ];
 
+  const handleLogout = () => {
+    logout();
+    navigate('/auth');
+  };
+
   return (
     <aside className="w-64 bg-white border-r border-[#E5E5E5] flex flex-col shrink-0 h-screen sticky top-0 select-none">
       {/* Brand Header */}
@@ -186,9 +193,16 @@ export const Sidebar = () => {
           })}
       </nav>
 
-      {/* Footer Info */}
-      <div className="p-4 border-t border-[#E5E5E5] bg-[#F8F8F8]/50 text-[11px] text-neutral-400">
-        <div className="flex justify-between items-center">
+      {/* Footer Info & Logout */}
+      <div className="p-3 border-t border-[#E5E5E5] bg-[#F8F8F8]/50 space-y-2">
+        <button
+          onClick={handleLogout}
+          className="w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl text-xs font-bold text-neutral-600 hover:text-red-600 hover:bg-red-50 border border-neutral-200/80 hover:border-red-200 transition-colors"
+        >
+          <LogOut className="w-3.5 h-3.5" />
+          <span>{t('auth_logout')} / {t('auth_switch_account')}</span>
+        </button>
+        <div className="flex justify-between items-center px-1 text-[11px] text-neutral-400">
           <span>{t('version_label')}</span>
           <span className="text-emerald-600 font-semibold">{t('online')}</span>
         </div>

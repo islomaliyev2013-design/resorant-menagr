@@ -7,10 +7,23 @@ export const formatUZS = (amount) => {
   }).format(amount) + ' UZS';
 };
 
-// Format short date (e.g. 24 Nov 2026)
+// Format short date respecting active language
 export const formatDate = (dateStr) => {
   if (!dateStr) return '';
   const d = new Date(dateStr);
+  const lang = typeof window !== 'undefined' ? localStorage.getItem('restora_lang') || 'uz' : 'uz';
+  if (lang === 'ru') {
+    return d.toLocaleDateString('ru-RU', {
+      day: '2-digit',
+      month: 'short',
+      year: 'numeric',
+    });
+  }
+  if (lang === 'uz') {
+    const day = String(d.getDate()).padStart(2, '0');
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    return `${day}.${month}.${d.getFullYear()}`;
+  }
   return d.toLocaleDateString('en-GB', {
     day: 'numeric',
     month: 'short',

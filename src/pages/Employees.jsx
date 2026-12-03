@@ -58,7 +58,7 @@ export const Employees = () => {
   const handleSaveEmployee = (e) => {
     e.preventDefault();
     if (!fullName.trim() || !phone.trim() || !salary) {
-      toast.error('Please fill required employee fields');
+      toast.error(t('auth_fill_required'));
       return;
     }
 
@@ -140,14 +140,14 @@ export const Employees = () => {
 
         <div className="bg-white p-5 rounded-2xl border border-neutral-200/80 shadow-sm">
           <div className="flex items-center justify-between text-neutral-500 text-xs font-semibold">
-            <span>{t('emp_active_roles', 'Faol lavozimlar')}</span>
+            <span>{t('emp_active_roles')}</span>
             <ShieldCheck className="w-4 h-4 text-emerald-600" />
           </div>
           <div className="text-2xl font-black text-emerald-600 mt-2">
-            5 {t('actions', 'Rollari')}
+            {t('emp_5_roles')}
           </div>
           <div className="text-xs text-neutral-400 mt-0.5">
-            Owner, Admin, Waiter, Cashier, Chef
+            {t('emp_roles_summary')}
           </div>
         </div>
       </div>
@@ -190,7 +190,7 @@ export const Employees = () => {
                     <div>
                       <h4 className="text-sm font-bold text-neutral-900">{emp.full_name}</h4>
                       <span className="inline-block text-[10px] font-bold uppercase tracking-wider text-red-600 bg-red-50 px-2 py-0.5 rounded mt-0.5">
-                        {emp.position}
+                        {t(`emp_pos_${emp.position.toLowerCase()}`, emp.position)}
                       </span>
                     </div>
                   </div>
@@ -202,7 +202,7 @@ export const Employees = () => {
                         : 'bg-neutral-100 text-neutral-600'
                     }`}
                   >
-                    {emp.employment_status || 'active'}
+                    {t(`emp_status_${emp.employment_status || 'active'}`, emp.employment_status || 'active')}
                   </span>
                 </div>
 
@@ -316,9 +316,9 @@ export const Employees = () => {
                   onChange={(e) => setStatus(e.target.value)}
                   className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl text-xs font-bold focus:ring-2 focus:ring-red-500 outline-none"
                 >
-                  <option value="active">Active (Ishlamoqda)</option>
-                  <option value="on_leave">On Leave (Ta'tilda)</option>
-                  <option value="terminated">Terminated (Bo'shatilgan)</option>
+                  <option value="active">{t('emp_status_active')}</option>
+                  <option value="on_leave">{t('emp_status_on_leave')}</option>
+                  <option value="terminated">{t('emp_status_terminated')}</option>
                 </select>
               </div>
             </div>

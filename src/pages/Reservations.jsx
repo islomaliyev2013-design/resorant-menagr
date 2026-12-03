@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRestaurant } from '../context/RestaurantContext';
 import { formatDate, getStatusBadgeStyle } from '../utils/formatters';
 import {
@@ -40,9 +40,24 @@ export const Reservations = () => {
   const [guestCount, setGuestCount] = useState(2);
   const [resDate, setResDate] = useState(new Date().toISOString().split('T')[0]);
   const [resTime, setResTime] = useState('19:00');
-  const [selectedFloorId, setSelectedFloorId] = useState(floors[0]?.id || 'floor-1');
+  const [selectedFloorId, setSelectedFloorId] = useState(floors[0]?.id || '');
   const [selectedTableId, setSelectedTableId] = useState('');
   const [specialRequests, setSpecialRequests] = useState('');
+
+  useEffect(() => {
+    if (floors.length > 0 && !floors.some((f) => f.id === selectedFloorId)) {
+      setSelectedFloorId(floors[0].id);
+    }
+  }, [floors, selectedFloorId]);
+
+  useEffect(() => {
+    const matching = tables.filter((tItem) => tItem.floor_id === selectedFloorId);
+    if (matching.length > 0 && !matching.some((tItem) => tItem.id === selectedTableId)) {
+      setSelectedTableId(matching[0].id);
+    } else if (matching.length === 0) {
+      setSelectedTableId('');
+    }
+  }, [tables, selectedFloorId, selectedTableId]);
 
   // Filter reservations
   const filteredReservations = reservations.filter((r) => {
@@ -60,7 +75,7 @@ export const Reservations = () => {
   const handleCreateReservation = (e) => {
     e.preventDefault();
     if (!guestName.trim() || !guestPhone.trim() || !selectedTableId) {
-      toast.error('Please fill all required reservation fields');
+      toast.error(t('auth_fill_required'));
       return;
     }
 
@@ -303,7 +318,7 @@ export const Reservations = () => {
                           {!isCancelled && !isSeated && (
                             <button
                               onClick={() => {
-                                if (confirm(`Cancel reservation for ${res.customer_name}?`)) {
+                                if (confirm(`${t('res_cancel')}: ${res.customer_name}?`)) {
                                   cancelReservation(res.id);
                                 }
                               }}
@@ -431,9 +446,9 @@ export const Reservations = () => {
                   {availableTablesForSelection.length === 0 ? (
                     <option value="">{t('none', 'Stollar yo\'q')}</option>
                   ) : (
-                    availableTablesForSelection.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.table_number} ({t.status} • {t.capacity} seats)
+                    availableTablesForSelection.map((tbl) => (
+                      <option key={tbl.id} value={tbl.id}>
+                        {tbl.table_number} ({t(`table_status_${tbl.status === 'waiting_payment' ? 'waiting' : tbl.status}`, tbl.status)} • {tbl.capacity} {t('table_seats')})
                       </option>
                     ))
                   )}

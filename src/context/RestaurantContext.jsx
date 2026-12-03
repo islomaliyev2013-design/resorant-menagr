@@ -22,6 +22,27 @@ import { calculateOrderTotals } from '../utils/formatters';
 const RestaurantContext = createContext(null);
 
 const STORAGE_KEY = 'restora_state_v1';
+const ACCOUNTS_KEY = 'restora_accounts_v1';
+const AUTH_USER_KEY = 'restora_auth_user_v1';
+const DEMO_WS_KEY = 'restora_demo_ws_v1';
+
+const getEmptySettings = (lang = 'uz', restaurantName = '') => ({
+  ...initialRestaurantSettings,
+  name:
+    restaurantName ||
+    (lang === 'ru' ? 'Новый Ресторан' : lang === 'en' ? 'New Restaurant' : 'Yangi Restoran'),
+  address: '',
+  phone: '',
+  email: '',
+  taxNumber: '',
+  receiptHeader: restaurantName || 'RESTORA',
+  receiptFooter:
+    lang === 'ru'
+      ? 'Спасибо за ваш визит!'
+      : lang === 'en'
+      ? 'Thank you for dining with us!'
+      : 'Tashrifingiz uchun tashakkur!',
+});
 
 export const RestaurantProvider = ({ children }) => {
   // Multilingual State: 'uz' (default), 'ru', 'en'
@@ -29,28 +50,52 @@ export const RestaurantProvider = ({ children }) => {
     return localStorage.getItem('restora_lang') || 'uz';
   });
 
+  const msg = (uz, ru, en) => (language === 'ru' ? ru : language === 'en' ? en : uz);
+
   const setLanguage = (newLang) => {
     setLanguageState(newLang);
     localStorage.setItem('restora_lang', newLang);
-    const langNames = { uz: "O'zbek tili", ru: 'Русский язык', en: 'English' };
-    toast.success(`Til o'zgartirildi: ${langNames[newLang]}`, {
+    const changedMsg = translations[newLang]?.toast_lang_changed || 'Language changed';
+    toast.success(changedMsg, {
       icon: newLang === 'uz' ? '🇺🇿' : newLang === 'ru' ? '🇷🇺' : '🇬🇧',
     });
   };
+
+  useEffect(() => {
+    document.documentElement.lang = language;
+    const titles = {
+      uz: 'RESTORA — Restoran Boshqaruv Tizimi',
+      ru: 'RESTORA — Система управления рестораном',
+      en: 'RESTORA — Restaurant Management System',
+    };
+    document.title = titles[language] || titles.en;
+  }, [language]);
 
   const t = (key, fallback = '') => {
     return translations[language]?.[key] || translations['en']?.[key] || fallback || key;
   };
 
-  // Fresh Mode (0 dan butunlay boshlash) flag
-  const [isFreshMode, setIsFreshMode] = useState(() => {
-    return localStorage.getItem(`${STORAGE_KEY}_isFreshMode`) === 'true';
+  // Auth User & Active Workspace
+  const [authUser, setAuthUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem(AUTH_USER_KEY);
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
   });
 
-  // Load initial state from localStorage or defaults
-  const loadStored = (key, fallback) => {
+  const activeWsKey = authUser?.workspaceKey || STORAGE_KEY;
+
+  // Fresh Mode (0 dan butunlay boshlash) flag
+  const [isFreshMode, setIsFreshMode] = useState(() => {
+    return localStorage.getItem(`${activeWsKey}_isFreshMode`) === 'true';
+  });
+
+  // Load stored item from specific workspace prefix
+  const loadStoredFromWs = (wsKey, key, fallback) => {
     try {
-      const saved = localStorage.getItem(`${STORAGE_KEY}_${key}`);
+      const saved = localStorage.getItem(`${wsKey}_${key}`);
       return saved ? JSON.parse(saved) : fallback;
     } catch (e) {
       console.warn(`Error loading ${key} from storage:`, e);
@@ -58,20 +103,40 @@ export const RestaurantProvider = ({ children }) => {
     }
   };
 
-  const [settings, setSettings] = useState(() => loadStored('settings', initialRestaurantSettings));
-  const [floors, setFloors] = useState(() => loadStored('floors', initialFloors));
-  const [tables, setTables] = useState(() => loadStored('tables', initialTables));
-  const [categories, setCategories] = useState(() => loadStored('categories', initialCategories));
-  const [menuItems, setMenuItems] = useState(() => loadStored('menuItems', initialMenuItems));
-  const [ingredients, setIngredients] = useState(() => loadStored('ingredients', initialIngredients));
-  const [customers, setCustomers] = useState(() => loadStored('customers', initialCustomers));
-  const [debts, setDebts] = useState(() => loadStored('debts', initialDebts));
-  const [orders, setOrders] = useState(() => loadStored('orders', initialOrders));
-  const [reservations, setReservations] = useState(() => loadStored('reservations', initialReservations));
-  const [payments, setPayments] = useState(() => loadStored('payments', initialPayments));
-  const [expenses, setExpenses] = useState(() => loadStored('expenses', initialExpenses));
-  const [employees, setEmployees] = useState(() => loadStored('employees', initialEmployees));
-  const [auditLogs, setAuditLogs] = useState(() => loadStored('auditLogs', initialAuditLogs));
+  const [settings, setSettings] = useState(() =>
+    loadStoredFromWs(activeWsKey, 'settings', isFreshMode ? getEmptySettings(language) : initialRestaurantSettings)
+  );
+  const [floors, setFloors] = useState(() => loadStoredFromWs(activeWsKey, 'floors', isFreshMode ? [] : initialFloors));
+  const [tables, setTables] = useState(() => loadStoredFromWs(activeWsKey, 'tables', isFreshMode ? [] : initialTables));
+  const [categories, setCategories] = useState(() =>
+    loadStoredFromWs(activeWsKey, 'categories', isFreshMode ? [] : initialCategories)
+  );
+  const [menuItems, setMenuItems] = useState(() =>
+    loadStoredFromWs(activeWsKey, 'menuItems', isFreshMode ? [] : initialMenuItems)
+  );
+  const [ingredients, setIngredients] = useState(() =>
+    loadStoredFromWs(activeWsKey, 'ingredients', isFreshMode ? [] : initialIngredients)
+  );
+  const [customers, setCustomers] = useState(() =>
+    loadStoredFromWs(activeWsKey, 'customers', isFreshMode ? [] : initialCustomers)
+  );
+  const [debts, setDebts] = useState(() => loadStoredFromWs(activeWsKey, 'debts', isFreshMode ? [] : initialDebts));
+  const [orders, setOrders] = useState(() => loadStoredFromWs(activeWsKey, 'orders', isFreshMode ? [] : initialOrders));
+  const [reservations, setReservations] = useState(() =>
+    loadStoredFromWs(activeWsKey, 'reservations', isFreshMode ? [] : initialReservations)
+  );
+  const [payments, setPayments] = useState(() =>
+    loadStoredFromWs(activeWsKey, 'payments', isFreshMode ? [] : initialPayments)
+  );
+  const [expenses, setExpenses] = useState(() =>
+    loadStoredFromWs(activeWsKey, 'expenses', isFreshMode ? [] : initialExpenses)
+  );
+  const [employees, setEmployees] = useState(() =>
+    loadStoredFromWs(activeWsKey, 'employees', isFreshMode ? [] : initialEmployees)
+  );
+  const [auditLogs, setAuditLogs] = useState(() =>
+    loadStoredFromWs(activeWsKey, 'auditLogs', isFreshMode ? [] : initialAuditLogs)
+  );
 
   // Current Active User & Role (owner, admin, waiter, cashier, chef)
   const [currentRole, setCurrentRole] = useState(() => {
@@ -79,38 +144,49 @@ export const RestaurantProvider = ({ children }) => {
   });
 
   const currentUser = useMemo(() => {
+    if (authUser && !authUser.isDemo && currentRole === 'owner') {
+      return {
+        id: authUser.id,
+        full_name: authUser.full_name || authUser.email,
+        position: 'owner',
+        role_label: t('role_owner'),
+      };
+    }
     const emp = employees.find((e) => e.position.toLowerCase() === currentRole.toLowerCase());
     return (
       emp || {
         id: 'usr-default',
-        full_name: 'Current User',
+        full_name: authUser?.full_name || t(`role_${currentRole}`),
         position: currentRole,
-        role_label: currentRole.toUpperCase(),
+        role_label: t(`role_${currentRole}`),
       }
     );
-  }, [currentRole, employees]);
+  }, [currentRole, employees, authUser, language]);
 
-  // Sync state to LocalStorage
+  // Sync state to active workspace in LocalStorage
   useEffect(() => {
     try {
-      localStorage.setItem(`${STORAGE_KEY}_settings`, JSON.stringify(settings));
-      localStorage.setItem(`${STORAGE_KEY}_floors`, JSON.stringify(floors));
-      localStorage.setItem(`${STORAGE_KEY}_tables`, JSON.stringify(tables));
-      localStorage.setItem(`${STORAGE_KEY}_categories`, JSON.stringify(categories));
-      localStorage.setItem(`${STORAGE_KEY}_menuItems`, JSON.stringify(menuItems));
-      localStorage.setItem(`${STORAGE_KEY}_ingredients`, JSON.stringify(ingredients));
-      localStorage.setItem(`${STORAGE_KEY}_customers`, JSON.stringify(customers));
-      localStorage.setItem(`${STORAGE_KEY}_debts`, JSON.stringify(debts));
-      localStorage.setItem(`${STORAGE_KEY}_orders`, JSON.stringify(orders));
-      localStorage.setItem(`${STORAGE_KEY}_reservations`, JSON.stringify(reservations));
-      localStorage.setItem(`${STORAGE_KEY}_payments`, JSON.stringify(payments));
-      localStorage.setItem(`${STORAGE_KEY}_expenses`, JSON.stringify(expenses));
-      localStorage.setItem(`${STORAGE_KEY}_employees`, JSON.stringify(employees));
-      localStorage.setItem(`${STORAGE_KEY}_auditLogs`, JSON.stringify(auditLogs));
+      localStorage.setItem(`${activeWsKey}_settings`, JSON.stringify(settings));
+      localStorage.setItem(`${activeWsKey}_floors`, JSON.stringify(floors));
+      localStorage.setItem(`${activeWsKey}_tables`, JSON.stringify(tables));
+      localStorage.setItem(`${activeWsKey}_categories`, JSON.stringify(categories));
+      localStorage.setItem(`${activeWsKey}_menuItems`, JSON.stringify(menuItems));
+      localStorage.setItem(`${activeWsKey}_ingredients`, JSON.stringify(ingredients));
+      localStorage.setItem(`${activeWsKey}_customers`, JSON.stringify(customers));
+      localStorage.setItem(`${activeWsKey}_debts`, JSON.stringify(debts));
+      localStorage.setItem(`${activeWsKey}_orders`, JSON.stringify(orders));
+      localStorage.setItem(`${activeWsKey}_reservations`, JSON.stringify(reservations));
+      localStorage.setItem(`${activeWsKey}_payments`, JSON.stringify(payments));
+      localStorage.setItem(`${activeWsKey}_expenses`, JSON.stringify(expenses));
+      localStorage.setItem(`${activeWsKey}_employees`, JSON.stringify(employees));
+      localStorage.setItem(`${activeWsKey}_auditLogs`, JSON.stringify(auditLogs));
+      localStorage.setItem(`${activeWsKey}_isFreshMode`, String(isFreshMode));
     } catch (e) {
       console.error('Error saving state to localStorage', e);
     }
   }, [
+    activeWsKey,
+    isFreshMode,
     settings,
     floors,
     tables,
@@ -127,11 +203,223 @@ export const RestaurantProvider = ({ children }) => {
     auditLogs,
   ]);
 
+  // Helper to apply a blank 0-state into memory for a workspace
+  const applyEmptyStateToMemory = (wsKey, restaurantName = '') => {
+    const blankSettings = getEmptySettings(language, restaurantName);
+    setSettings(blankSettings);
+    setFloors([]);
+    setTables([]);
+    setCategories([]);
+    setMenuItems([]);
+    setIngredients([]);
+    setCustomers([]);
+    setDebts([]);
+    setOrders([]);
+    setReservations([]);
+    setPayments([]);
+    setExpenses([]);
+    setEmployees([]);
+    setAuditLogs([]);
+    setIsFreshMode(true);
+    localStorage.setItem(`${wsKey}_isFreshMode`, 'true');
+  };
+
+  // Helper to load an existing workspace (or fallback to empty/demo)
+  const applyWorkspaceFromStorage = (wsKey, defaultEmpty = true, restaurantName = '') => {
+    const freshFlag = localStorage.getItem(`${wsKey}_isFreshMode`);
+    const shouldBeEmpty = freshFlag === 'true' || (freshFlag === null && defaultEmpty);
+    if (shouldBeEmpty && !localStorage.getItem(`${wsKey}_settings`)) {
+      applyEmptyStateToMemory(wsKey, restaurantName);
+      return;
+    }
+    setIsFreshMode(freshFlag === 'true' || defaultEmpty);
+    setSettings(loadStoredFromWs(wsKey, 'settings', shouldBeEmpty ? getEmptySettings(language, restaurantName) : initialRestaurantSettings));
+    setFloors(loadStoredFromWs(wsKey, 'floors', shouldBeEmpty ? [] : initialFloors));
+    setTables(loadStoredFromWs(wsKey, 'tables', shouldBeEmpty ? [] : initialTables));
+    setCategories(loadStoredFromWs(wsKey, 'categories', shouldBeEmpty ? [] : initialCategories));
+    setMenuItems(loadStoredFromWs(wsKey, 'menuItems', shouldBeEmpty ? [] : initialMenuItems));
+    setIngredients(loadStoredFromWs(wsKey, 'ingredients', shouldBeEmpty ? [] : initialIngredients));
+    setCustomers(loadStoredFromWs(wsKey, 'customers', shouldBeEmpty ? [] : initialCustomers));
+    setDebts(loadStoredFromWs(wsKey, 'debts', shouldBeEmpty ? [] : initialDebts));
+    setOrders(loadStoredFromWs(wsKey, 'orders', shouldBeEmpty ? [] : initialOrders));
+    setReservations(loadStoredFromWs(wsKey, 'reservations', shouldBeEmpty ? [] : initialReservations));
+    setPayments(loadStoredFromWs(wsKey, 'payments', shouldBeEmpty ? [] : initialPayments));
+    setExpenses(loadStoredFromWs(wsKey, 'expenses', shouldBeEmpty ? [] : initialExpenses));
+    setEmployees(loadStoredFromWs(wsKey, 'employees', shouldBeEmpty ? [] : initialEmployees));
+    setAuditLogs(loadStoredFromWs(wsKey, 'auditLogs', shouldBeEmpty ? [] : initialAuditLogs));
+  };
+
+  // ==========================================
+  // AUTHENTICATION & WORKSPACE SWITCHING
+  // ==========================================
+  const getRegisteredAccounts = () => {
+    try {
+      const raw = localStorage.getItem(ACCOUNTS_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  };
+
+  const registerAccount = ({ email, password, fullName, restaurantName, cleanSlate = true }) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    const accounts = getRegisteredAccounts();
+    if (accounts.some((acc) => acc.email === normalizedEmail)) {
+      toast.error(t('auth_account_exists'));
+      return false;
+    }
+
+    const sanitizedKey = `restora_ws_${normalizedEmail.replace(/[^a-z0-9]/g, '_')}`;
+    const newAccount = {
+      id: `usr-${Date.now()}`,
+      email: normalizedEmail,
+      password,
+      full_name: fullName.trim(),
+      restaurant_name: restaurantName.trim(),
+      role: 'owner',
+      workspaceKey: sanitizedKey,
+      created_at: new Date().toISOString(),
+    };
+
+    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify([...accounts, newAccount]));
+
+    const userSession = {
+      id: newAccount.id,
+      email: newAccount.email,
+      full_name: newAccount.full_name,
+      restaurant_name: newAccount.restaurant_name,
+      role: 'owner',
+      workspaceKey: sanitizedKey,
+      isDemo: false,
+    };
+
+    localStorage.setItem(AUTH_USER_KEY, JSON.stringify(userSession));
+    localStorage.setItem('restora_role', 'owner');
+    setAuthUser(userSession);
+    setCurrentRole('owner');
+
+    if (cleanSlate) {
+      applyEmptyStateToMemory(sanitizedKey, newAccount.restaurant_name);
+    } else {
+      setSettings({ ...initialRestaurantSettings, name: newAccount.restaurant_name });
+      setFloors(initialFloors);
+      setTables(initialTables);
+      setCategories(initialCategories);
+      setMenuItems(initialMenuItems);
+      setIngredients(initialIngredients);
+      setCustomers(initialCustomers);
+      setDebts(initialDebts);
+      setOrders(initialOrders);
+      setReservations(initialReservations);
+      setPayments(initialPayments);
+      setExpenses(initialExpenses);
+      setEmployees(initialEmployees);
+      setAuditLogs(initialAuditLogs);
+      setIsFreshMode(false);
+    }
+
+    toast.success(
+      msg(
+        'Yangi hisob yaratildi! Restoran 0 dan toza holatda tayyorlandi.',
+        'Новый аккаунт создан! Ресторан открыт с 0 (чистый лист).',
+        'Account created! Restaurant initialized from 0.'
+      )
+    );
+    return true;
+  };
+
+  const loginAccount = ({ email, password }) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    const accounts = getRegisteredAccounts();
+    const found = accounts.find((acc) => acc.email === normalizedEmail && acc.password === password);
+    if (!found) {
+      toast.error(t('auth_invalid_creds'));
+      return false;
+    }
+
+    const userSession = {
+      id: found.id,
+      email: found.email,
+      full_name: found.full_name,
+      restaurant_name: found.restaurant_name,
+      role: found.role || 'owner',
+      workspaceKey: found.workspaceKey,
+      isDemo: false,
+    };
+
+    localStorage.setItem(AUTH_USER_KEY, JSON.stringify(userSession));
+    localStorage.setItem('restora_role', userSession.role);
+    setAuthUser(userSession);
+    setCurrentRole(userSession.role);
+    applyWorkspaceFromStorage(found.workspaceKey, true, found.restaurant_name);
+
+    toast.success(msg('Tizimga muvaffaqiyatli kirildi!', 'Успешный вход в систему!', 'Signed in successfully!'));
+    return true;
+  };
+
+  const resetAccountPassword = ({ email, newPassword }) => {
+    const normalizedEmail = email.trim().toLowerCase();
+    const accounts = getRegisteredAccounts();
+    const idx = accounts.findIndex((acc) => acc.email === normalizedEmail);
+    if (idx === -1) {
+      toast.error(t('auth_email_not_found'));
+      return false;
+    }
+    const updated = accounts.map((acc, i) => (i === idx ? { ...acc, password: newPassword } : acc));
+    localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(updated));
+    toast.success(t('auth_password_updated'));
+    return true;
+  };
+
+  const loginDemoRole = (role = 'owner') => {
+    const demoSession = {
+      id: `demo-${role}`,
+      email: `${role}@restora.uz`,
+      full_name: '',
+      restaurant_name: initialRestaurantSettings.name,
+      role,
+      workspaceKey: DEMO_WS_KEY,
+      isDemo: true,
+    };
+    localStorage.setItem(AUTH_USER_KEY, JSON.stringify(demoSession));
+    localStorage.setItem('restora_role', role);
+    setAuthUser(demoSession);
+    setCurrentRole(role);
+
+    const hasSavedDemo = Boolean(localStorage.getItem(`${DEMO_WS_KEY}_settings`));
+    if (hasSavedDemo) {
+      applyWorkspaceFromStorage(DEMO_WS_KEY, false, initialRestaurantSettings.name);
+    } else {
+      setSettings(initialRestaurantSettings);
+      setFloors(initialFloors);
+      setTables(initialTables);
+      setCategories(initialCategories);
+      setMenuItems(initialMenuItems);
+      setIngredients(initialIngredients);
+      setCustomers(initialCustomers);
+      setDebts(initialDebts);
+      setOrders(initialOrders);
+      setReservations(initialReservations);
+      setPayments(initialPayments);
+      setExpenses(initialExpenses);
+      setEmployees(initialEmployees);
+      setAuditLogs(initialAuditLogs);
+      setIsFreshMode(false);
+    }
+    toast.success(`${t(`role_${role}`)} — ${t('demo_mode_active')}`, { icon: '🛡️' });
+  };
+
+  const logout = () => {
+    localStorage.removeItem(AUTH_USER_KEY);
+    setAuthUser(null);
+    toast(msg('Tizimdan chiqildi', 'Вы вышли из системы', 'Signed out'), { icon: '👋' });
+  };
+
   // Role Switcher
   const switchRole = (role) => {
     setCurrentRole(role);
     localStorage.setItem('restora_role', role);
-    toast.success(`Switched role to: ${role.toUpperCase()}`, {
+    toast.success(`${t(`role_${role}`)}`, {
       icon: '🛡️',
       style: { borderRadius: '10px', background: '#171717', color: '#fff' },
     });
@@ -170,36 +458,37 @@ export const RestaurantProvider = ({ children }) => {
     setEmployees(initialEmployees);
     setAuditLogs(initialAuditLogs);
     setIsFreshMode(false);
-    localStorage.setItem(`${STORAGE_KEY}_isFreshMode`, 'false');
-    toast.success(t('demo_mode_active', 'Demo ma\'lumotlar tiklandi!'), {
-      icon: '🍽️',
-    });
+    localStorage.setItem(`${activeWsKey}_isFreshMode`, 'false');
+    toast.success(t('demo_mode_active'), { icon: '🍽️' });
   };
 
   // Start Completely from 0 (Fresh / Clean Slate)
-  const startFresh = () => {
-    setFloors([]);
-    setTables([]);
-    setCategories([]);
-    setMenuItems([]);
-    setIngredients([]);
-    setCustomers([]);
-    setDebts([]);
-    setOrders([]);
-    setReservations([]);
-    setPayments([]);
-    setExpenses([]);
-    setAuditLogs([]);
-    setSettings({
-      ...initialRestaurantSettings,
-      name: language === 'uz' ? 'Yangi Restoran' : language === 'ru' ? 'Новый Ресторан' : 'New Restaurant',
-    });
-    setIsFreshMode(true);
-    localStorage.setItem(`${STORAGE_KEY}_isFreshMode`, 'true');
-    toast.success(t('fresh_mode_active', '0 dan toza rejim yoqildi! Hamma narsani o\'zingiz qo\'shishingiz mumkin.'), {
-      icon: '✨',
-      duration: 4000,
-    });
+  const startFresh = (customInfo = {}) => {
+    const wsKey = customInfo.workspaceKey || (authUser ? authUser.workspaceKey : `restora_ws_fresh`);
+    if (!authUser) {
+      const freshSession = {
+        id: `usr-${Date.now()}`,
+        email: 'owner@restaurant.local',
+        full_name: customInfo.fullName || t('role_owner'),
+        restaurant_name: customInfo.restaurantName || msg('Yangi Restoran', 'Новый Ресторан', 'New Restaurant'),
+        role: 'owner',
+        workspaceKey: wsKey,
+        isDemo: false,
+      };
+      localStorage.setItem(AUTH_USER_KEY, JSON.stringify(freshSession));
+      setAuthUser(freshSession);
+    }
+    setCurrentRole('owner');
+    localStorage.setItem('restora_role', 'owner');
+    applyEmptyStateToMemory(wsKey, customInfo.restaurantName || '');
+    toast.success(
+      msg(
+        "0 dan toza rejim yoqildi! Stollar va menyuni o'zingiz qo'shing.",
+        'Включен чистый режим с 0! Добавьте столы и меню самостоятельно.',
+        'Started fresh from 0! Add your floors, tables, and menu yourself.'
+      ),
+      { icon: '✨', duration: 4000 }
+    );
   };
 
   // ==========================================
@@ -213,27 +502,33 @@ export const RestaurantProvider = ({ children }) => {
       ...floorData,
     };
     setFloors((prev) => [...prev, newFloor]);
-    logAudit('floor_created', 'floors', newFloor.id, `Created new floor: ${newFloor.name}`);
-    toast.success(`Floor "${newFloor.name}" added`);
+    logAudit('floor_created', 'floors', newFloor.id, `Created floor: ${newFloor.name}`);
+    toast.success(msg(`Qavat qo'shildi: "${newFloor.name}"`, `Зал добавлен: "${newFloor.name}"`, `Floor "${newFloor.name}" added`));
     return newFloor;
   };
 
   const updateFloor = (id, data) => {
     setFloors((prev) => prev.map((f) => (f.id === id ? { ...f, ...data } : f)));
     logAudit('floor_updated', 'floors', id, `Updated floor ${data.name || id}`);
-    toast.success('Floor updated successfully');
+    toast.success(msg('Qavat yangilandi', 'Зал обновлен', 'Floor updated'));
   };
 
   const deleteFloor = (id) => {
-    const hasTables = tables.some((t) => t.floor_id === id);
+    const hasTables = tables.some((tItem) => tItem.floor_id === id);
     if (hasTables) {
-      toast.error('Cannot delete floor with active tables. Move or delete tables first.');
+      toast.error(
+        msg(
+          'Bu qavatda stollar mavjud! Avval stollarni o\'chiring.',
+          'На этом этаже есть столы! Сначала удалите или перенесите столы.',
+          'Cannot delete floor with tables. Remove tables first.'
+        )
+      );
       return false;
     }
     const floor = floors.find((f) => f.id === id);
     setFloors((prev) => prev.filter((f) => f.id !== id));
     logAudit('floor_deleted', 'floors', id, `Deleted floor: ${floor?.name}`);
-    toast.success('Floor deleted');
+    toast.success(msg('Qavat o\'chirildi', 'Зал удален', 'Floor deleted'));
     return true;
   };
 
@@ -248,33 +543,39 @@ export const RestaurantProvider = ({ children }) => {
     };
     setTables((prev) => [...prev, newTable]);
     logAudit('table_created', 'restaurant_tables', newTable.id, `Created Table ${newTable.table_number}`);
-    toast.success(`Table ${newTable.table_number} created`);
+    toast.success(msg(`Stol qo'shildi: ${newTable.table_number}`, `Стол добавлен: ${newTable.table_number}`, `Table ${newTable.table_number} added`));
     return newTable;
   };
 
   const updateTable = (id, data) => {
-    setTables((prev) => prev.map((t) => (t.id === id ? { ...t, ...data } : t)));
+    setTables((prev) => prev.map((tItem) => (tItem.id === id ? { ...tItem, ...data } : tItem)));
     logAudit('table_updated', 'restaurant_tables', id, `Updated Table details`);
-    toast.success('Table updated');
+    toast.success(msg('Stol yangilandi', 'Стол обновлен', 'Table updated'));
   };
 
   const deleteTable = (id) => {
-    const table = tables.find((t) => t.id === id);
+    const table = tables.find((tItem) => tItem.id === id);
     if (table?.status === 'occupied' || table?.current_order_id) {
-      toast.error('Cannot delete table with active order or guests seated.');
+      toast.error(
+        msg(
+          'Band stolni o\'chirib bo\'lmaydi.',
+          'Нельзя удалить занятый стол.',
+          'Cannot delete table with active order.'
+        )
+      );
       return false;
     }
-    setTables((prev) => prev.filter((t) => t.id !== id));
+    setTables((prev) => prev.filter((tItem) => tItem.id !== id));
     logAudit('table_deleted', 'restaurant_tables', id, `Deleted Table ${table?.table_number}`);
-    toast.success('Table deleted');
+    toast.success(msg('Stol o\'chirildi', 'Стол удален', 'Table deleted'));
     return true;
   };
 
   const updateTableStatus = (id, status) => {
     setTables((prev) =>
-      prev.map((t) => {
-        if (t.id === id) {
-          const updated = { ...t, status };
+      prev.map((tItem) => {
+        if (tItem.id === id) {
+          const updated = { ...tItem, status };
           if (status === 'available') {
             updated.current_customer = null;
             updated.current_order_id = null;
@@ -283,23 +584,28 @@ export const RestaurantProvider = ({ children }) => {
           }
           return updated;
         }
-        return t;
+        return tItem;
       })
     );
     logAudit('table_status_changed', 'restaurant_tables', id, `Changed table status to ${status}`);
   };
 
   const transferTableCustomer = (sourceTableId, targetTableId) => {
-    const source = tables.find((t) => t.id === sourceTableId);
-    const target = tables.find((t) => t.id === targetTableId);
+    const source = tables.find((tItem) => tItem.id === sourceTableId);
+    const target = tables.find((tItem) => tItem.id === targetTableId);
 
     if (!source || !target) return false;
     if (target.status !== 'available') {
-      toast.error(`Target table ${target.table_number} is not available!`);
+      toast.error(
+        msg(
+          `Tanlangan stol (${target.table_number}) bo'sh emas!`,
+          `Выбранный стол (${target.table_number}) не свободен!`,
+          `Target table ${target.table_number} is not available!`
+        )
+      );
       return false;
     }
 
-    // Move order to new table
     if (source.current_order_id) {
       setOrders((prev) =>
         prev.map((o) =>
@@ -311,19 +617,19 @@ export const RestaurantProvider = ({ children }) => {
     }
 
     setTables((prev) =>
-      prev.map((t) => {
-        if (t.id === sourceTableId) {
+      prev.map((tItem) => {
+        if (tItem.id === sourceTableId) {
           return {
-            ...t,
+            ...tItem,
             status: 'cleaning',
             current_customer: null,
             current_order_id: null,
             order_total: 0,
           };
         }
-        if (t.id === targetTableId) {
+        if (tItem.id === targetTableId) {
           return {
-            ...t,
+            ...tItem,
             status: 'occupied',
             current_customer: source.current_customer,
             current_order_id: source.current_order_id,
@@ -332,7 +638,7 @@ export const RestaurantProvider = ({ children }) => {
             waiter_name: source.waiter_name,
           };
         }
-        return t;
+        return tItem;
       })
     );
 
@@ -342,16 +648,21 @@ export const RestaurantProvider = ({ children }) => {
       targetTableId,
       `Transferred guest & order from ${source.table_number} to ${target.table_number}`
     );
-    toast.success(`Transferred from ${source.table_number} to ${target.table_number}`);
+    toast.success(
+      msg(
+        `${source.table_number} -> ${target.table_number} ko'chirildi`,
+        `Пересажено с ${source.table_number} на ${target.table_number}`,
+        `Transferred from ${source.table_number} to ${target.table_number}`
+      )
+    );
     return true;
   };
 
   const mergeTables = (primaryTableId, secondaryTableId) => {
-    const primary = tables.find((t) => t.id === primaryTableId);
-    const secondary = tables.find((t) => t.id === secondaryTableId);
+    const primary = tables.find((tItem) => tItem.id === primaryTableId);
+    const secondary = tables.find((tItem) => tItem.id === secondaryTableId);
     if (!primary || !secondary) return false;
 
-    // Merge orders if both exist
     if (primary.current_order_id && secondary.current_order_id) {
       const order1 = orders.find((o) => o.id === primary.current_order_id);
       const order2 = orders.find((o) => o.id === secondary.current_order_id);
@@ -361,11 +672,7 @@ export const RestaurantProvider = ({ children }) => {
         setOrders((prev) =>
           prev.map((o) => {
             if (o.id === order1.id) {
-              return {
-                ...o,
-                items: mergedItems,
-                ...calc,
-              };
+              return { ...o, items: mergedItems, ...calc };
             }
             if (o.id === order2.id) {
               return { ...o, status: 'cancelled', notes: `Merged into ${order1.order_number}` };
@@ -376,24 +683,22 @@ export const RestaurantProvider = ({ children }) => {
       }
     }
 
-    // Secondary table becomes available
     setTables((prev) =>
-      prev.map((t) => {
-        if (t.id === secondaryTableId) {
-          return {
-            ...t,
-            status: 'available',
-            current_customer: null,
-            current_order_id: null,
-            order_total: 0,
-          };
-        }
-        return t;
-      })
+      prev.map((tItem) =>
+        tItem.id === secondaryTableId
+          ? { ...tItem, status: 'available', current_customer: null, current_order_id: null, order_total: 0 }
+          : tItem
+      )
     );
 
     logAudit('table_merged', 'restaurant_tables', primaryTableId, `Merged table ${secondary.table_number} into ${primary.table_number}`);
-    toast.success(`Merged Table ${secondary.table_number} into ${primary.table_number}`);
+    toast.success(
+      msg(
+        `${secondary.table_number} va ${primary.table_number} birlashtirildi`,
+        `Столы ${secondary.table_number} и ${primary.table_number} объединены`,
+        `Merged Table ${secondary.table_number} into ${primary.table_number}`
+      )
+    );
     return true;
   };
 
@@ -401,7 +706,6 @@ export const RestaurantProvider = ({ children }) => {
   // RESERVATIONS
   // ==========================================
   const addReservation = (reservationData) => {
-    // Check for double booking conflict
     const conflict = reservations.find(
       (r) =>
         r.table_id === reservationData.table_id &&
@@ -411,7 +715,13 @@ export const RestaurantProvider = ({ children }) => {
     );
 
     if (conflict) {
-      toast.error('Table is already reserved for this date and time!');
+      toast.error(
+        msg(
+          'Bu stol ushbu sana va vaqtda allaqachon bron qilingan!',
+          'Этот стол уже забронирован на выбранную дату и время!',
+          'Table is already reserved for this date and time!'
+        )
+      );
       return false;
     }
 
@@ -424,55 +734,63 @@ export const RestaurantProvider = ({ children }) => {
 
     setReservations((prev) => [newRes, ...prev]);
 
-    // Update table status if reservation is today
     const todayStr = new Date().toISOString().split('T')[0];
     if (newRes.reservation_date === todayStr && newRes.table_id) {
       setTables((prev) =>
-        prev.map((t) =>
-          t.id === newRes.table_id
+        prev.map((tItem) =>
+          tItem.id === newRes.table_id
             ? {
-                ...t,
-                status: t.status === 'available' ? 'reserved' : t.status,
+                ...tItem,
+                status: tItem.status === 'available' ? 'reserved' : tItem.status,
                 current_customer: newRes.customer_name,
                 reservation_time: newRes.arrival_time,
               }
-            : t
+            : tItem
         )
       );
     }
 
     logAudit('reservation_created', 'reservations', newRes.id, `Reservation booked for ${newRes.customer_name} at Table ${newRes.table_number}`);
-    toast.success(`Reservation confirmed for ${newRes.customer_name}`);
+    toast.success(
+      msg(
+        `Bron tasdiqlandi: ${newRes.customer_name}`,
+        `Бронь подтверждена: ${newRes.customer_name}`,
+        `Reservation confirmed for ${newRes.customer_name}`
+      )
+    );
     return newRes;
   };
 
   const updateReservation = (id, data) => {
     setReservations((prev) => prev.map((r) => (r.id === id ? { ...r, ...data } : r)));
     logAudit('reservation_updated', 'reservations', id, `Updated reservation`);
-    toast.success('Reservation updated');
+    toast.success(msg('Bron yangilandi', 'Бронь обновлена', 'Reservation updated'));
   };
 
-  const cancelReservation = (id, reason = 'Cancelled by guest') => {
+  const cancelReservation = (id, reason = '') => {
     const res = reservations.find((r) => r.id === id);
     if (!res) return;
 
     setReservations((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, status: 'cancelled', special_requests: `${r.special_requests || ''} [Cancelled: ${reason}]` } : r))
+      prev.map((r) =>
+        r.id === id
+          ? { ...r, status: 'cancelled', special_requests: reason ? `${r.special_requests || ''} [${reason}]` : r.special_requests }
+          : r
+      )
     );
 
-    // Free up table if reserved
     if (res.table_id) {
       setTables((prev) =>
-        prev.map((t) =>
-          t.id === res.table_id && t.status === 'reserved'
-            ? { ...t, status: 'available', current_customer: null, reservation_time: null }
-            : t
+        prev.map((tItem) =>
+          tItem.id === res.table_id && tItem.status === 'reserved'
+            ? { ...tItem, status: 'available', current_customer: null, reservation_time: null }
+            : tItem
         )
       );
     }
 
     logAudit('reservation_cancelled', 'reservations', id, `Cancelled reservation for ${res.customer_name}`);
-    toast.success('Reservation cancelled');
+    toast.success(msg('Bron bekor qilindi', 'Бронь отменена', 'Reservation cancelled'));
   };
 
   const seatReservation = (id) => {
@@ -483,22 +801,22 @@ export const RestaurantProvider = ({ children }) => {
 
     if (res.table_id) {
       setTables((prev) =>
-        prev.map((t) =>
-          t.id === res.table_id
+        prev.map((tItem) =>
+          tItem.id === res.table_id
             ? {
-                ...t,
+                ...tItem,
                 status: 'occupied',
                 current_customer: res.customer_name,
                 current_waiter_id: currentUser.id,
                 waiter_name: currentUser.full_name,
               }
-            : t
+            : tItem
         )
       );
     }
 
     logAudit('reservation_seated', 'reservations', id, `Guests seated for ${res.customer_name}`);
-    toast.success(`${res.customer_name} seated successfully`);
+    toast.success(msg(`Mehmonlar o'tqazildi: ${res.customer_name}`, `Гости рассажены: ${res.customer_name}`, `${res.customer_name} seated successfully`));
   };
 
   // ==========================================
@@ -514,21 +832,21 @@ export const RestaurantProvider = ({ children }) => {
     };
     setMenuItems((prev) => [...prev, newItem]);
     logAudit('menu_item_created', 'menu_items', newItem.id, `Added dish "${newItem.name}" (${newItem.price} UZS)`);
-    toast.success(`Dish "${newItem.name}" added to menu`);
+    toast.success(msg(`Taom qo'shildi: "${newItem.name}"`, `Блюдо добавлено: "${newItem.name}"`, `Dish "${newItem.name}" added`));
     return newItem;
   };
 
   const updateMenuItem = (id, data) => {
     setMenuItems((prev) => prev.map((item) => (item.id === id ? { ...item, ...data } : item)));
     logAudit('menu_item_updated', 'menu_items', id, `Updated dish`);
-    toast.success('Dish updated');
+    toast.success(msg('Taom yangilandi', 'Блюдо обновлено', 'Dish updated'));
   };
 
   const deleteMenuItem = (id) => {
     const item = menuItems.find((m) => m.id === id);
     setMenuItems((prev) => prev.filter((m) => m.id !== id));
     logAudit('menu_item_deleted', 'menu_items', id, `Removed dish "${item?.name}"`);
-    toast.success('Dish removed from menu');
+    toast.success(msg('Taom o\'chirildi', 'Блюдо удалено', 'Dish deleted'));
   };
 
   const toggleItemAvailability = (id) => {
@@ -537,9 +855,12 @@ export const RestaurantProvider = ({ children }) => {
         if (item.id === id) {
           const next = !item.is_available;
           logAudit('menu_item_availability', 'menu_items', id, `Dish "${item.name}" marked ${next ? 'Available' : 'Unavailable'}`);
-          toast(next ? `"${item.name}" is now available` : `"${item.name}" marked out of stock`, {
-            icon: next ? '✅' : '⏸️',
-          });
+          toast(
+            next
+              ? `"${item.name}" — ${t('menu_available')}`
+              : `"${item.name}" — ${t('menu_unavailable')}`,
+            { icon: next ? '✅' : '⏸️' }
+          );
           return { ...item, is_available: next };
         }
         return item;
@@ -556,7 +877,7 @@ export const RestaurantProvider = ({ children }) => {
     };
     setCategories((prev) => [...prev, newCat]);
     logAudit('category_created', 'menu_categories', newCat.id, `Created category: ${name}`);
-    toast.success(`Category "${name}" created`);
+    toast.success(msg(`Toifa yaratildi: "${name}"`, `Категория создана: "${name}"`, `Category "${name}" created`));
     return newCat;
   };
 
@@ -574,17 +895,17 @@ export const RestaurantProvider = ({ children }) => {
     };
     setIngredients((prev) => [...prev, newIng]);
     logAudit('ingredient_created', 'ingredients', newIng.id, `Added ingredient ${newIng.name}`);
-    toast.success(`Ingredient "${newIng.name}" added`);
+    toast.success(msg(`Xomashyo qo'shildi: "${newIng.name}"`, `Сырье добавлено: "${newIng.name}"`, `Ingredient "${newIng.name}" added`));
     return newIng;
   };
 
   const updateIngredient = (id, data) => {
     setIngredients((prev) => prev.map((ing) => (ing.id === id ? { ...ing, ...data } : ing)));
     logAudit('ingredient_updated', 'ingredients', id, `Updated ingredient`);
-    toast.success('Ingredient updated');
+    toast.success(msg('Xomashyo yangilandi', 'Сырье обновлено', 'Ingredient updated'));
   };
 
-  const adjustStock = (id, quantityDelta, reason = 'Manual Restock / Purchase') => {
+  const adjustStock = (id, quantityDelta, reason = 'Manual Restock') => {
     setIngredients((prev) =>
       prev.map((ing) => {
         if (ing.id === id) {
@@ -600,10 +921,9 @@ export const RestaurantProvider = ({ children }) => {
         return ing;
       })
     );
-    toast.success('Stock level updated');
+    toast.success(msg('Ombor qoldig\'i yangilandi', 'Остаток на складе обновлен', 'Stock level updated'));
   };
 
-  // Low stock alert items
   const lowStockAlerts = useMemo(() => {
     return ingredients.filter((ing) => ing.current_stock <= ing.min_stock_alert);
   }, [ingredients]);
@@ -612,7 +932,7 @@ export const RestaurantProvider = ({ children }) => {
   // POS & ORDERS
   // ==========================================
   const createOrder = ({ table_id, customer_id, customer_name, order_type = 'dine_in', items = [], discount_percent = 0 }) => {
-    const table = tables.find((t) => t.id === table_id);
+    const table = tables.find((tItem) => tItem.id === table_id);
     const orderNum = `ORD-${Date.now().toString().slice(-4)}`;
     const calc = calculateOrderTotals(items, discount_percent, settings.taxRate, settings.serviceChargeRate);
 
@@ -620,10 +940,10 @@ export const RestaurantProvider = ({ children }) => {
       id: `ord-${Date.now()}`,
       order_number: orderNum,
       table_id,
-      table_number: table ? table.table_number : 'Takeaway',
-      floor_name: table ? floors.find((f) => f.id === table.floor_id)?.name || 'Main' : 'Direct',
+      table_number: table ? table.table_number : t('pos_takeaway'),
+      floor_name: table ? floors.find((f) => f.id === table.floor_id)?.name || '' : t('direct_order'),
       customer_id: customer_id || null,
-      customer_name: customer_name || (table?.current_customer || 'Guest'),
+      customer_name: customer_name || table?.current_customer || t('pos_guest'),
       waiter_id: currentUser.id,
       waiter_name: currentUser.full_name,
       status: 'new',
@@ -645,13 +965,12 @@ export const RestaurantProvider = ({ children }) => {
 
     setOrders((prev) => [newOrder, ...prev]);
 
-    // Update table status if dine_in
     if (table_id) {
       setTables((prev) =>
-        prev.map((t) =>
-          t.id === table_id
+        prev.map((tItem) =>
+          tItem.id === table_id
             ? {
-                ...t,
+                ...tItem,
                 status: 'occupied',
                 current_customer: newOrder.customer_name,
                 current_order_id: newOrder.id,
@@ -659,13 +978,13 @@ export const RestaurantProvider = ({ children }) => {
                 current_waiter_id: currentUser.id,
                 waiter_name: currentUser.full_name,
               }
-            : t
+            : tItem
         )
       );
     }
 
-    logAudit('order_created', 'orders', newOrder.id, `Created ${newOrder.order_number} for Table ${newOrder.table_number}`);
-    toast.success(`Order ${newOrder.order_number} placed!`);
+    logAudit('order_created', 'orders', newOrder.id, `Created ${newOrder.order_number} for ${newOrder.table_number}`);
+    toast.success(msg(`Buyurtma yaratildi: ${newOrder.order_number}`, `Заказ создан: ${newOrder.order_number}`, `Order ${newOrder.order_number} placed!`));
     return newOrder;
   };
 
@@ -673,27 +992,24 @@ export const RestaurantProvider = ({ children }) => {
     setOrders((prev) =>
       prev.map((o) => {
         if (o.id === orderId) {
-          const updated = {
+          return {
             ...o,
             status: newStatus,
             items: o.items.map((it) => (it.status !== 'cancelled' ? { ...it, status: newStatus } : it)),
           };
-          return updated;
         }
         return o;
       })
     );
 
-    // If served, table enters waiting_payment
     const order = orders.find((o) => o.id === orderId);
-    if (order && order.table_id) {
-      if (newStatus === 'served') {
-        setTables((prev) => prev.map((t) => (t.id === order.table_id ? { ...t, status: 'waiting_payment' } : t)));
-      }
+    if (order && order.table_id && newStatus === 'served') {
+      setTables((prev) => prev.map((tItem) => (tItem.id === order.table_id ? { ...tItem, status: 'waiting_payment' } : tItem)));
     }
 
     logAudit('order_status_updated', 'orders', orderId, `Order status changed to ${newStatus}`);
-    toast.success(`Order status: ${newStatus.toUpperCase()}`);
+    const statusLabel = t(`order_status_${newStatus}`, newStatus);
+    toast.success(`${t('status')}: ${statusLabel}`);
   };
 
   const updateOrderItemStatus = (orderId, itemId, itemStatus) => {
@@ -708,12 +1024,10 @@ export const RestaurantProvider = ({ children }) => {
     );
   };
 
-  // Automated Inventory deduction upon completing order
   const completeOrderAndDeductStock = (orderId) => {
     const order = orders.find((o) => o.id === orderId);
     if (!order) return;
 
-    // Deduct ingredients according to recipes
     order.items.forEach((orderItem) => {
       const menuItem = menuItems.find((m) => m.id === orderItem.menu_item_id);
       if (menuItem && menuItem.ingredients && menuItem.ingredients.length > 0) {
@@ -732,24 +1046,22 @@ export const RestaurantProvider = ({ children }) => {
       }
     });
 
-    // Mark order completed & paid
     setOrders((prev) =>
       prev.map((o) => (o.id === orderId ? { ...o, status: 'completed', payment_status: 'paid' } : o))
     );
 
-    // Free table up to cleaning
     if (order.table_id) {
       setTables((prev) =>
-        prev.map((t) =>
-          t.id === order.table_id
+        prev.map((tItem) =>
+          tItem.id === order.table_id
             ? {
-                ...t,
+                ...tItem,
                 status: 'cleaning',
                 current_customer: null,
                 current_order_id: null,
                 order_total: 0,
               }
-            : t
+            : tItem
         )
       );
     }
@@ -758,7 +1070,7 @@ export const RestaurantProvider = ({ children }) => {
       'order_completed_and_deducted',
       'orders',
       orderId,
-      `Completed Order ${order.order_number}. Ingredients automatically deducted from inventory.`
+      `Completed Order ${order.order_number}. Ingredients automatically deducted.`
     );
   };
 
@@ -776,7 +1088,7 @@ export const RestaurantProvider = ({ children }) => {
     };
     setCustomers((prev) => [...prev, newCust]);
     logAudit('customer_created', 'customers', newCust.id, `Added customer: ${newCust.full_name}`);
-    toast.success(`Customer ${newCust.full_name} added`);
+    toast.success(msg(`Mijoz qo'shildi: ${newCust.full_name}`, `Гость добавлен: ${newCust.full_name}`, `Customer ${newCust.full_name} added`));
     return newCust;
   };
 
@@ -793,7 +1105,7 @@ export const RestaurantProvider = ({ children }) => {
       remaining_balance: parsedAmount,
       status: 'unpaid',
       due_date: due_date || new Date(Date.now() + 7 * 86400000).toISOString().split('T')[0],
-      description: description || 'Restaurant dine-in bill deferred to customer debt ledger',
+      description: description || '-',
       registered_by: currentUser.full_name,
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -802,14 +1114,12 @@ export const RestaurantProvider = ({ children }) => {
 
     setDebts((prev) => [newDebt, ...prev]);
 
-    // Update customer debt balance
     setCustomers((prev) =>
       prev.map((c) =>
         c.id === customer_id ? { ...c, outstanding_debt: (c.outstanding_debt || 0) + parsedAmount } : c
       )
     );
 
-    // If order was tied, mark order payment_status as debt
     if (order_id) {
       setOrders((prev) =>
         prev.map((o) => (o.id === order_id ? { ...o, payment_status: 'debt', status: 'completed' } : o))
@@ -817,17 +1127,23 @@ export const RestaurantProvider = ({ children }) => {
       const order = orders.find((o) => o.id === order_id);
       if (order && order.table_id) {
         setTables((prev) =>
-          prev.map((t) =>
-            t.id === order.table_id
-              ? { ...t, status: 'cleaning', current_customer: null, current_order_id: null, order_total: 0 }
-              : t
+          prev.map((tItem) =>
+            tItem.id === order.table_id
+              ? { ...tItem, status: 'cleaning', current_customer: null, current_order_id: null, order_total: 0 }
+              : tItem
           )
         );
       }
     }
 
     logAudit('debt_registered', 'customer_debts', newDebt.id, `Registered debt of ${parsedAmount} UZS for ${customer_name}`);
-    toast.success(`Debt of ${parsedAmount} UZS recorded in Qarz Daftarchasi`);
+    toast.success(
+      msg(
+        `Qarz yozildi: ${parsedAmount} UZS`,
+        `Долг записан: ${parsedAmount} UZS`,
+        `Debt of ${parsedAmount} UZS recorded`
+      )
+    );
     return newDebt;
   };
 
@@ -864,7 +1180,6 @@ export const RestaurantProvider = ({ children }) => {
       )
     );
 
-    // Decrease customer's outstanding debt
     setCustomers((prev) =>
       prev.map((c) =>
         c.id === debt.customer_id
@@ -873,12 +1188,11 @@ export const RestaurantProvider = ({ children }) => {
       )
     );
 
-    // Also register in general payments
     const genPayment = {
       id: `pay-debt-${Date.now()}`,
       order_id: debt.order_id || 'debt-settle',
       order_number: 'DEBT-PAY',
-      table_number: 'N/A',
+      table_number: '-',
       customer_name: debt.customer_name,
       amount: payAmount,
       payment_method,
@@ -895,7 +1209,13 @@ export const RestaurantProvider = ({ children }) => {
       debt_id,
       `Received ${payAmount} UZS payment via ${payment_method} from ${debt.customer_name}`
     );
-    toast.success(`Debt payment of ${payAmount} UZS recorded!`);
+    toast.success(
+      msg(
+        `Qarz to'lovi qabul qilindi: ${payAmount} UZS`,
+        `Оплата долга принята: ${payAmount} UZS`,
+        `Debt payment of ${payAmount} UZS recorded!`
+      )
+    );
     return true;
   };
 
@@ -905,7 +1225,7 @@ export const RestaurantProvider = ({ children }) => {
   const processPayment = ({
     order_id,
     amount,
-    payment_method, // cash, click, card, mixed
+    payment_method,
     cash_received = 0,
     cash_change = 0,
     transaction_id = null,
@@ -918,9 +1238,9 @@ export const RestaurantProvider = ({ children }) => {
     const newPayment = {
       id: `pay-${Date.now()}`,
       order_id,
-      order_number: order ? order.order_number : 'Direct',
-      table_number: order ? order.table_number : 'N/A',
-      customer_name: order ? order.customer_name : 'Guest',
+      order_number: order ? order.order_number : t('direct_order'),
+      table_number: order ? order.table_number : '-',
+      customer_name: order ? order.customer_name : t('pos_guest'),
       amount: Number(amount),
       payment_method,
       status: 'completed',
@@ -935,7 +1255,6 @@ export const RestaurantProvider = ({ children }) => {
 
     setPayments((prev) => [newPayment, ...prev]);
 
-    // Complete order and deduct inventory
     if (order_id) {
       completeOrderAndDeductStock(order_id);
     }
@@ -944,9 +1263,15 @@ export const RestaurantProvider = ({ children }) => {
       'payment_processed',
       'payments',
       newPayment.id,
-      `Processed ${payment_method.toUpperCase()} payment of ${amount} UZS for Order ${order?.order_number}`
+      `Processed ${payment_method.toUpperCase()} payment of ${amount} UZS for ${order?.order_number || ''}`
     );
-    toast.success(`Payment of ${amount} UZS successfully completed!`);
+    toast.success(
+      msg(
+        `To'lov qabul qilindi: ${amount} UZS`,
+        `Оплата проведена: ${amount} UZS`,
+        `Payment of ${amount} UZS completed!`
+      )
+    );
     return newPayment;
   };
 
@@ -964,7 +1289,7 @@ export const RestaurantProvider = ({ children }) => {
     };
     setExpenses((prev) => [newExp, ...prev]);
     logAudit('expense_created', 'expenses', newExp.id, `Recorded expense: ${newExp.expense_name} (${newExp.amount} UZS)`);
-    toast.success(`Expense "${newExp.expense_name}" recorded`);
+    toast.success(msg(`Xarajat kiritildi: "${newExp.expense_name}"`, `Расход записан: "${newExp.expense_name}"`, `Expense "${newExp.expense_name}" recorded`));
     return newExp;
   };
 
@@ -972,7 +1297,7 @@ export const RestaurantProvider = ({ children }) => {
     const exp = expenses.find((e) => e.id === id);
     setExpenses((prev) => prev.filter((e) => e.id !== id));
     logAudit('expense_deleted', 'expenses', id, `Removed expense ${exp?.expense_name}`);
-    toast.success('Expense deleted');
+    toast.success(msg('Xarajat o\'chirildi', 'Расход удален', 'Expense deleted'));
   };
 
   // ==========================================
@@ -989,14 +1314,14 @@ export const RestaurantProvider = ({ children }) => {
     };
     setEmployees((prev) => [...prev, newEmp]);
     logAudit('employee_added', 'employees', newEmp.id, `Registered employee: ${newEmp.full_name} (${newEmp.position})`);
-    toast.success(`Employee ${newEmp.full_name} added`);
+    toast.success(msg(`Xodim qo'shildi: ${newEmp.full_name}`, `Сотрудник добавлен: ${newEmp.full_name}`, `Employee ${newEmp.full_name} added`));
     return newEmp;
   };
 
   const updateEmployee = (id, data) => {
     setEmployees((prev) => prev.map((e) => (e.id === id ? { ...e, ...data } : e)));
     logAudit('employee_updated', 'employees', id, `Updated employee profile`);
-    toast.success('Employee updated');
+    toast.success(msg('Xodim ma\'lumotlari yangilandi', 'Данные сотрудника обновлены', 'Employee updated'));
   };
 
   // ==========================================
@@ -1004,8 +1329,8 @@ export const RestaurantProvider = ({ children }) => {
   // ==========================================
   const updateSettings = (data) => {
     setSettings((prev) => ({ ...prev, ...data }));
-    logAudit('settings_updated', 'restaurants', settings.id, `Updated restaurant system settings`);
-    toast.success('Restaurant settings saved');
+    logAudit('settings_updated', 'restaurants', settings.id, `Updated restaurant settings`);
+    toast.success(msg('Sozlamalar saqlandi', 'Настройки сохранены', 'Restaurant settings saved'));
   };
 
   // ==========================================
@@ -1014,40 +1339,32 @@ export const RestaurantProvider = ({ children }) => {
   const stats = useMemo(() => {
     const todayStr = new Date().toISOString().split('T')[0];
 
-    // Today's Payments / Revenue
     const todayPayments = payments.filter((p) => p.created_at.startsWith(todayStr));
     const totalRevenueToday = todayPayments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
 
-    // Total gross payments all-time
     const totalGrossRevenue = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
-
-    // Total expenses
     const totalExpenses = expenses.reduce((sum, e) => sum + Number(e.amount || 0), 0);
     const netProfit = totalGrossRevenue - totalExpenses;
 
-    // Total orders
     const totalOrdersCount = orders.length;
     const completedOrders = orders.filter((o) => o.status === 'completed');
     const averageOrderValue =
       completedOrders.length > 0
         ? Math.round(completedOrders.reduce((sum, o) => sum + o.total_amount, 0) / completedOrders.length)
-        : 280000;
+        : 0;
 
-    // Tables stats
-    const activeTables = tables.filter((t) => t.status === 'occupied').length;
-    const availableTables = tables.filter((t) => t.status === 'available').length;
-    const reservedTables = tables.filter((t) => t.status === 'reserved').length;
+    const activeTables = tables.filter((tItem) => tItem.status === 'occupied').length;
+    const availableTables = tables.filter((tItem) => tItem.status === 'available').length;
+    const reservedTables = tables.filter((tItem) => tItem.status === 'reserved').length;
 
-    // Outstanding customer debts
     const outstandingCustomerDebts = debts
       .filter((d) => d.status !== 'paid')
       .reduce((sum, d) => sum + Number(d.remaining_balance || 0), 0);
 
-    // Payment methods breakdown
     const paymentMethods = {
-      cash: payments.filter((p) => p.payment_method === 'cash').reduce((sum, p) => sum + p.amount, 0),
-      click: payments.filter((p) => p.payment_method === 'click').reduce((sum, p) => sum + p.amount, 0),
-      card: payments.filter((p) => p.payment_method === 'card').reduce((sum, p) => sum + p.amount, 0),
+      cash: payments.filter((p) => p.payment_method === 'cash').reduce((sum, p) => sum + Number(p.amount || 0), 0),
+      click: payments.filter((p) => p.payment_method === 'click').reduce((sum, p) => sum + Number(p.amount || 0), 0),
+      card: payments.filter((p) => p.payment_method === 'card').reduce((sum, p) => sum + Number(p.amount || 0), 0),
     };
 
     return {
@@ -1074,12 +1391,20 @@ export const RestaurantProvider = ({ children }) => {
         setLanguage,
         t,
 
+        // Auth & Workspace Accounts
+        authUser,
+        registerAccount,
+        loginAccount,
+        resetAccountPassword,
+        loginDemoRole,
+        logout,
+
         // Mode (Fresh 0-State vs Demo)
         isFreshMode,
         startFresh,
         loadDemoData: resetDemoData,
 
-        // Auth & Role
+        // Role
         currentRole,
         currentUser,
         switchRole,
@@ -1153,4 +1478,3 @@ export const useRestaurant = () => {
   }
   return context;
 };
-

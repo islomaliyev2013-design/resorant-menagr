@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRestaurant } from '../context/RestaurantContext';
 import { formatUZS, getStatusBadgeStyle } from '../utils/formatters';
 import {
@@ -43,6 +43,13 @@ export const FloorsAndTables = () => {
 
   // Selected Floor State
   const [activeFloorId, setActiveFloorId] = useState(floors[0]?.id || '');
+  useEffect(() => {
+    if (floors.length === 0) {
+      setActiveFloorId('');
+    } else if (!floors.some((f) => f.id === activeFloorId)) {
+      setActiveFloorId(floors[0].id);
+    }
+  }, [floors, activeFloorId]);
   const activeFloor = floors.find((f) => f.id === activeFloorId) || floors[0];
 
   // Modals
@@ -102,7 +109,7 @@ export const FloorsAndTables = () => {
   const handleSaveFloor = (e) => {
     e.preventDefault();
     if (!floorNameInput.trim()) {
-      toast.error('Floor name is required');
+      toast.error(t('auth_fill_required'));
       return;
     }
     if (editingFloor) {
@@ -147,7 +154,7 @@ export const FloorsAndTables = () => {
   const handleSaveTable = (e) => {
     e.preventDefault();
     if (!tableNumberInput.trim()) {
-      toast.error('Table number is required');
+      toast.error(t('auth_fill_required'));
       return;
     }
     if (editingTable) {
@@ -193,7 +200,7 @@ export const FloorsAndTables = () => {
   const handleTransferSubmit = (e) => {
     e.preventDefault();
     if (!targetTransferTableId) {
-      toast.error('Please select destination table');
+      toast.error(t('auth_fill_required'));
       return;
     }
     transferTableCustomer(selectedTable.id, targetTransferTableId);
@@ -204,7 +211,7 @@ export const FloorsAndTables = () => {
   const handleMergeSubmit = (e) => {
     e.preventDefault();
     if (!targetMergeTableId) {
-      toast.error('Please select table to merge');
+      toast.error(t('auth_fill_required'));
       return;
     }
     mergeTables(selectedTable.id, targetMergeTableId);
@@ -288,7 +295,7 @@ export const FloorsAndTables = () => {
                         isActive ? 'bg-neutral-800 text-neutral-300' : 'bg-neutral-200 text-neutral-600'
                       }`}
                     >
-                      {tableCount} {t('nav_tables').toLowerCase()}
+                      {tableCount} {t('tables_count_word')}
                     </span>
                     {isActive && (
                       <div className="flex items-center gap-1 ml-1 pl-1 border-l border-neutral-700">

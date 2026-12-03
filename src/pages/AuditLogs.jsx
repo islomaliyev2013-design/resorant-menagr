@@ -142,7 +142,7 @@ export const AuditLogs = () => {
                       </span>
                     </td>
                     <td className="py-3.5 px-4 font-semibold text-neutral-900 whitespace-nowrap">
-                      {log.user_name || 'System Monitor'}
+                      {log.user_name || t('sys_monitor')}
                     </td>
                     <td className="py-3.5 px-4 font-mono text-[11px] text-neutral-500 uppercase">
                       {log.entity_name}

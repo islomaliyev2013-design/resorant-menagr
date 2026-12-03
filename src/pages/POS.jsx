@@ -76,6 +76,24 @@ export const POS = () => {
   const [lastPayment, setLastPayment] = useState(null);
   const [isReceiptOpen, setIsReceiptOpen] = useState(false);
 
+  // Keep floor/table selections synced when restaurant starts from 0 or changes
+  useEffect(() => {
+    if (floors.length === 0) {
+      setSelectedFloorId('');
+    } else if (!floors.some((f) => f.id === selectedFloorId)) {
+      setSelectedFloorId(floors[0].id);
+    }
+  }, [floors, selectedFloorId]);
+
+  useEffect(() => {
+    if (tables.length === 0) {
+      setSelectedTableId('');
+    } else if (!selectedTableId || !tables.some((tItem) => tItem.id === selectedTableId)) {
+      const firstOnFloor = tables.find((tItem) => tItem.floor_id === selectedFloorId) || tables[0];
+      if (firstOnFloor) setSelectedTableId(firstOnFloor.id);
+    }
+  }, [tables, selectedFloorId, selectedTableId]);
+
   // Sync selected table if URL param is given
   useEffect(() => {
     if (tableParam) {
@@ -354,7 +372,9 @@ export const POS = () => {
           <div className="flex items-center gap-2">
             <span className="text-[11px] text-neutral-500">
               {t('status')}:{' '}
-              <strong className="uppercase text-neutral-900">{currentTable.status}</strong>
+              <strong className="uppercase text-neutral-900">
+                {t(`table_status_${currentTable.status === 'waiting_payment' ? 'waiting' : currentTable.status}`, currentTable.status)}
+              </strong>
             </span>
             <button
               onClick={() => navigate('/tables')}
@@ -489,7 +509,7 @@ export const POS = () => {
             <div>
               <div className="flex items-center gap-2">
                 <span className="font-extrabold text-sm text-neutral-900">
-                  {currentTable ? `${currentTable.table_number}` : 'Direct Order'}
+                  {currentTable ? `${currentTable.table_number}` : t('direct_order')}
                 </span>
                 <span className="text-[10px] px-2 py-0.5 rounded-full bg-neutral-100 text-neutral-600 font-bold uppercase">
                   {t(`pos_${orderType}`) || orderType}
@@ -746,7 +766,7 @@ export const POS = () => {
 
             <button
               onClick={() => {
-                toast.success(`${formatUZS(Math.ceil(totalAmount / splitParts))} / guest`);
+                toast.success(`${formatUZS(Math.ceil(totalAmount / splitParts))} / ${t('guest_suffix')}`);
                 setIsSplitBillOpen(false);
               }}
               className="w-full py-2.5 bg-neutral-900 text-white font-bold rounded-xl text-xs"

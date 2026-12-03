@@ -40,7 +40,7 @@ export const Customers = () => {
   const handleCreateCustomer = (e) => {
     e.preventDefault();
     if (!fullName.trim() || !phone.trim()) {
-      toast.error('Customer name and phone number are required');
+      toast.error(t('auth_fill_required'));
       return;
     }
     addCustomer({
@@ -186,7 +186,7 @@ export const Customers = () => {
           isOpen={Boolean(selectedCustomer)}
           onClose={() => setSelectedCustomer(null)}
           title={selectedCustomer.full_name}
-          subtitle={`Member: ${formatDate(selectedCustomer.created_at)}`}
+          subtitle={`${t('date')}: ${formatDate(selectedCustomer.created_at)}`}
         >
           <div className="space-y-4">
             <div className="p-4 bg-neutral-50 rounded-xl border border-neutral-200 grid grid-cols-3 gap-3 text-center text-xs">

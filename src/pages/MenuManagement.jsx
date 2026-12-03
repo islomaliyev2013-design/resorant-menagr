@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useRestaurant } from '../context/RestaurantContext';
 import { formatUZS } from '../utils/formatters';
 import {
@@ -41,9 +41,18 @@ export const MenuManagement = () => {
   const [dishName, setDishName] = useState('');
   const [dishDescription, setDishDescription] = useState('');
   const [dishPrice, setDishPrice] = useState('');
-  const [dishCategory, setDishCategory] = useState(categories[0]?.id || 'cat-1');
+  const [dishCategory, setDishCategory] = useState(categories[0]?.id || '');
+  const [inlineCategoryName, setInlineCategoryName] = useState('');
   const [dishImage, setDishImage] = useState('');
   const [dishPrepTime, setDishPrepTime] = useState(15);
+
+  useEffect(() => {
+    if (categories.length > 0 && !categories.some((c) => c.id === dishCategory)) {
+      setDishCategory(categories[0].id);
+    } else if (categories.length === 0) {
+      setDishCategory('');
+    }
+  }, [categories, dishCategory]);
 
   // New Category Modal
   const [isCategoryModalOpen, setIsCategoryModalOpen] = useState(false);
@@ -81,15 +90,21 @@ export const MenuManagement = () => {
   const handleSaveDish = (e) => {
     e.preventDefault();
     if (!dishName.trim() || !dishPrice) {
-      toast.error('Dish name and price are required');
+      toast.error(t('auth_fill_required'));
       return;
+    }
+
+    let resolvedCategoryId = dishCategory || categories[0]?.id || null;
+    if (!resolvedCategoryId && inlineCategoryName.trim()) {
+      const createdCat = addCategory(inlineCategoryName.trim());
+      resolvedCategoryId = createdCat.id;
     }
 
     const dishPayload = {
       name: dishName,
       description: dishDescription,
       price: Number(dishPrice),
-      category_id: dishCategory || (categories[0]?.id || null),
+      category_id: resolvedCategoryId,
       image_url:
         dishImage.trim() ||
         'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=500&q=80',
@@ -101,6 +116,7 @@ export const MenuManagement = () => {
     } else {
       addMenuItem(dishPayload);
     }
+    setInlineCategoryName('');
     setIsDishModalOpen(false);
   };
 
@@ -229,11 +245,11 @@ export const MenuManagement = () => {
                       className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                     />
                     <div className="absolute top-2 left-2 bg-black/60 backdrop-blur-sm text-white px-2 py-0.5 rounded-md text-[10px] font-bold">
-                      {categoryObj?.name || 'Dish'}
+                      {categoryObj?.name || t('dish_fallback')}
                     </div>
                     <div className="absolute top-2 right-2 bg-neutral-900/80 backdrop-blur-sm text-white px-2 py-0.5 rounded-md text-[10px] font-mono font-bold flex items-center gap-1">
                       <Clock className="w-2.5 h-2.5 text-neutral-400" />
-                      {dish.prep_time_minutes}m
+                      {dish.prep_time_minutes} {t('minutes_unit')}
                     </div>
                   </div>
 
@@ -319,7 +335,13 @@ export const MenuManagement = () => {
                 type="text"
                 value={dishName}
                 onChange={(e) => setDishName(e.target.value)}
-                placeholder="e.g. Tashkent Special Wedding Palov"
+                placeholder={
+                  language === 'uz'
+                    ? 'Masalan: Toshkent To\'y Oshi'
+                    : language === 'ru'
+                    ? 'Напр.: Ташкентский Плов'
+                    : 'e.g. Signature Beef Steak'
+                }
                 className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-red-500 outline-none"
                 required
               />
@@ -328,17 +350,34 @@ export const MenuManagement = () => {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
               <div>
                 <label className="block text-xs font-bold text-neutral-700 mb-1">{t('menu_category')}</label>
-                <select
-                  value={dishCategory}
-                  onChange={(e) => setDishCategory(e.target.value)}
-                  className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl text-xs font-bold focus:ring-2 focus:ring-red-500 outline-none"
-                >
-                  {categories.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                </select>
+                {categories.length === 0 ? (
+                  <input
+                    type="text"
+                    value={inlineCategoryName}
+                    onChange={(e) => setInlineCategoryName(e.target.value)}
+                    placeholder={
+                      language === 'uz'
+                        ? 'Toifa nomi (masalan: Issiq taomlar)'
+                        : language === 'ru'
+                        ? 'Категория (напр. Горячее)'
+                        : 'Category (e.g. Main Courses)'
+                    }
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-red-500 outline-none"
+                    required
+                  />
+                ) : (
+                  <select
+                    value={dishCategory}
+                    onChange={(e) => setDishCategory(e.target.value)}
+                    className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl text-xs font-bold focus:ring-2 focus:ring-red-500 outline-none"
+                  >
+                    {categories.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
               </div>
 
               <div>
@@ -384,7 +423,13 @@ export const MenuManagement = () => {
               <textarea
                 value={dishDescription}
                 onChange={(e) => setDishDescription(e.target.value)}
-                placeholder="Traditional spices, meat, ingredients and serving details..."
+                placeholder={
+                  language === 'uz'
+                    ? 'Taom tarkibi va tayyorlash xususiyatlari...'
+                    : language === 'ru'
+                    ? 'Состав, специи и особенности подачи...'
+                    : 'Ingredients, spices and serving details...'
+                }
                 className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-red-500 outline-none"
                 rows={3}
               />
@@ -424,7 +469,13 @@ export const MenuManagement = () => {
                 type="text"
                 value={categoryNameInput}
                 onChange={(e) => setCategoryNameInput(e.target.value)}
-                placeholder="e.g. Seafood & Fish"
+                placeholder={
+                  language === 'uz'
+                    ? 'Masalan: Ichimliklar'
+                    : language === 'ru'
+                    ? 'Напр.: Напитки'
+                    : 'e.g. Drinks & Beverages'
+                }
                 className="w-full px-3 py-2 bg-neutral-50 border border-neutral-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-red-500 outline-none"
                 required
               />

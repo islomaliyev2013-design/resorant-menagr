@@ -1,19 +1,17 @@
 import React, { useState, useEffect } from 'react';
 import { useRestaurant } from '../../context/RestaurantContext';
 import {
-  Bell,
-  Search,
   Clock,
   AlertTriangle,
   RotateCcw,
   Store,
-  Globe,
   Sparkles,
-  Layers,
+  LogOut,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 export const Header = () => {
+  const navigate = useNavigate();
   const {
     settings,
     lowStockAlerts,
@@ -24,6 +22,7 @@ export const Header = () => {
     currentUser,
     language,
     setLanguage,
+    logout,
     t,
   } = useRestaurant();
 
@@ -41,6 +40,11 @@ export const Header = () => {
     { code: 'ru', label: 'RU', flag: '🇷🇺', full: 'Русский' },
     { code: 'en', label: 'EN', flag: '🇬🇧', full: 'English' },
   ];
+
+  const handleLogout = () => {
+    logout();
+    navigate('/auth');
+  };
 
   return (
     <header className="h-16 bg-white border-b border-[#E5E5E5] px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30 shadow-[0_1px_2px_rgba(0,0,0,0.03)]">
@@ -62,7 +66,7 @@ export const Header = () => {
         </div>
       </div>
 
-      {/* Right: Language, Mode Switcher, Alerts & User */}
+      {/* Right: Language, Mode Switcher, Alerts, User & Logout */}
       <div className="flex items-center gap-2 sm:gap-3">
         {/* Language Switcher */}
         <div className="flex items-center bg-neutral-100 p-0.5 rounded-xl border border-neutral-200/80">
@@ -91,12 +95,12 @@ export const Header = () => {
           <div className="flex items-center gap-1.5">
             <span className="hidden xl:inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg border border-emerald-200">
               <Sparkles className="w-3 h-3 text-emerald-600" />
-              0 dan boshlangan
+              {t('fresh_badge_short')}
             </span>
             <button
               onClick={resetDemoData}
               className="flex items-center gap-1.5 text-xs text-neutral-600 hover:text-red-600 hover:bg-red-50 border border-neutral-200 hover:border-red-200 px-2.5 py-1.5 rounded-xl transition-colors font-medium"
-              title="Demo ma'lumotlarni yuklash"
+              title={t('reset_demo')}
             >
               <RotateCcw className="w-3.5 h-3.5" />
               <span className="hidden md:inline">{t('reset_demo')}</span>
@@ -106,12 +110,20 @@ export const Header = () => {
           <div className="flex items-center gap-1.5">
             <button
               onClick={() => {
-                if (confirm(language === 'uz' ? 'Haqiqatan ham hamma narsani 0 dan toza boshlamoqchimisiz? Barcha namunaviy stollar, menyu va buyurtmalar o\'chiriladi.' : language === 'ru' ? 'Вы уверены, что хотите начать полностью с 0? Все демо-столы, меню и заказы будут очищены.' : 'Are you sure you want to start completely from scratch? All demo data will be cleared.')) {
+                if (
+                  confirm(
+                    language === 'uz'
+                      ? "Haqiqatan ham hamma narsani 0 dan toza boshlamoqchimisiz? Barcha namunaviy stollar, menyu va buyurtmalar o'chiriladi."
+                      : language === 'ru'
+                      ? 'Вы уверены, что хотите начать полностью с 0? Все демо-столы, меню и заказы будут очищены.'
+                      : 'Are you sure you want to start completely from scratch? All demo data will be cleared.'
+                  )
+                ) {
                   startFresh();
                 }
               }}
               className="flex items-center gap-1.5 text-xs text-neutral-800 hover:text-emerald-700 hover:bg-emerald-50 border border-neutral-200 hover:border-emerald-300 px-2.5 py-1.5 rounded-xl transition-all font-semibold"
-              title="0 dan butunlay boshlash — stollar va menyuni o'zingiz kiritasiz"
+              title={t('start_fresh')}
             >
               <Sparkles className="w-3.5 h-3.5 text-emerald-600" />
               <span className="hidden sm:inline">{t('start_fresh')}</span>
@@ -134,7 +146,9 @@ export const Header = () => {
             title={`${lowStockAlerts.length} ${t('low_stock_alert')}`}
           >
             <AlertTriangle className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-            <span className="font-semibold">{lowStockAlerts.length} {t('low_stock_alert')}</span>
+            <span className="font-semibold">
+              {lowStockAlerts.length} {t('low_stock_alert')}
+            </span>
           </Link>
         )}
 
@@ -146,11 +160,13 @@ export const Header = () => {
             title={`${totalUnpaidDebts} ${t('debts_badge')}`}
           >
             <span className="w-2 h-2 rounded-full bg-red-600 animate-pulse"></span>
-            <span className="font-semibold">{totalUnpaidDebts} {t('debts_badge')}</span>
+            <span className="font-semibold">
+              {totalUnpaidDebts} {t('debts_badge')}
+            </span>
           </Link>
         )}
 
-        {/* User Card */}
+        {/* User Card + Logout */}
         <div className="flex items-center gap-2 pl-2 border-l border-neutral-200">
           <div className="w-9 h-9 rounded-full bg-red-50 border border-red-200 flex items-center justify-center font-bold text-red-600 text-sm overflow-hidden shrink-0">
             {currentUser.avatar ? (
@@ -167,6 +183,13 @@ export const Header = () => {
               {t(`role_${currentUser.position}`) || currentUser.role_label || currentUser.position}
             </div>
           </div>
+          <button
+            onClick={handleLogout}
+            className="p-2 text-neutral-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-colors"
+            title={t('auth_logout')}
+          >
+            <LogOut className="w-4 h-4" />
+          </button>
         </div>
       </div>
     </header>
